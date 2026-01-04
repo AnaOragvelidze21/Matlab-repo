@@ -1,0 +1,184 @@
+clc
+clear all
+a=1;
+p=0;
+m=0;
+areacoef=1;
+po = 'D:\AR-11476\B_r\New folder\';
+t1 = dir('D:\AR-11476\B_r\New folder\*.fits');
+
+for i=1:length(t1)
+    disp(i)
+    imm = fitsread([po t1(i).name]);
+    in = fitsinfo([po t1(i).name]);
+    im=flip(imm,2);
+[CRPIX1,CRPIX2,CRVAL1,CRVAL2,CDELT1,CDELT2,...
+DSUN_REF,RSUN_REF,RSUN_OBS,B0] =glob_cvladebi(in);
+R=RSUN_REF/CDELT1;  %R pixelebshi
+R0=RSUN_REF/1000;  % R km
+r=R0/R;
+
+k=RSUN_REF/1000;
+y=RSUN_OBS/CDELT1;
+[image,b,b1,b_val,b_ind,b_unsradial, b_sindradial,sina,cosa,...
+ S,s1,gama,x_scale,y_scale, x, y, theta, phi] =...
+    mtliani_matcos(im,m,p,R, CRPIX1, CRPIX2,CRVAL1,CRVAL2,CDELT1,CDELT2,...
+    DSUN_REF,RSUN_REF,B0,a);
+S1(i)=sum(sum(S));
+Sn=size(S);
+Area_undep(i)=sum(sum(b_ind.*(365)^2));
+n_pix(i)=sum(sum(b_ind));
+bjami(i)=sum(sum(b));
+b_mean(i)=bjami/n_pix;
+standart(i)=std(b_mean);
+skew_uns(i)=skewness(b_mean);
+kurt_uns(i)=kurtosis(b_mean);
+[b_indn, b_neg] = savi(im,-m);
+b_negjami(i)=sum(sum(b_neg));
+nakadi_neg(i)=sum(sum(b_neg))*1.33*1e+5;
+%  %-----------------------------------
+[b_indp, b_pos] = tetri(im,m);
+b_posjami(i)=sum(sum(b_pos));
+nakadi_pos(i)=sum(sum(b_pos))*1.33*1e+5;
+%  %%%---------------------------------
+b_valjami(i)=sum(sum(b_val));
+b_valmean(i)=b_valjami/n_pix;
+nakadi(i)=sum(sum(areacoef*b_val.*S));
+nakadi_unsigned(i)=sum(sum(areacoef*b.*S));
+ %%____________________________________
+fluxbalance= nakadi./nakadi_unsigned;
+Area_jsocdata(i)=sum(sum(1.33*1e+5.* b_ind)); 
+[im, b_spoca,b_val_spoca,b_ind_spoca,S_spoca,ctest]=...
+    spocaa1(im, m,R,CRPIX1,CRPIX2,r);
+pixel_km=(RSUN_REF/1000)/(RSUN_OBS/CDELT1);
+Area_spoca(i)=sum(sum(S.*pixel_km));
+
+%--------------------------------------
+%% 
+mS(i)=mean(nonzeros(S));
+I = im;
+mnI=mean(I(:));
+mskB=I<m;
+mskW=I>m;
+maskedImageB = mskB .* imcomplement(I);
+maskedImageW = mskW .* I;
+
+
+gagluveba=36;
+IblurB = imgaussfilt(maskedImageB,gagluveba);
+IblurW = imgaussfilt(maskedImageW,gagluveba);
+
+% aq iwyeba maskis keteba
+axmaskB=IblurB>100;
+axmaskW=IblurW>50;
+maxmasB(i)=mean(nonzeros(axmaskB));
+maxmasW(i)=mean(nonzeros(axmaskW));
+BWB = bwareaopen(axmaskB,10);
+BWW = bwareaopen(axmaskW,10);
+bndrB=bwboundaries(BWB,'noholes');
+N_bndrB=size(bndrB,1);
+bndrW=bwboundaries(BWW,'noholes');
+N_bndrW=size(bndrW,1);
+bndrBW=bwboundaries(BWB.*BWW,'noholes');
+N_bndrBW=size(bndrBW,1);
+
+% % figure
+% % imshow(I)
+% % set(gca,'YDir','normal')
+% % hold on
+% % if N_bndrB>0
+% %     for j=1:N_bndrB
+% %         fB(j)=fill(bndrB{j}(:,2),bndrB{j}(:,1), 'b');
+% %         set(fB(j),'facealpha',.3)
+% %     end
+% % end
+% % if N_bndrW>0
+% %     for j=1:N_bndrW
+% %         fW(j)=fill(bndrW{j}(:,2),bndrW{j}(:,1), 'r');
+% %         set(fW(j),'facealpha',.3)
+% %     end
+% % end
+% % if N_bndrBW>0
+% %     for j=1:N_bndrBW
+% %         fill(bndrBW{j}(:,2),bndrBW{j}(:,1), 'y');
+% %     end
+% % end
+
+Area_maskB= S.*axmaskB;
+Areajami_maskB(i)=sum(sum(S.*axmaskB));
+Area_maskW= S.*axmaskW;
+Areajami_maskW(i)=sum(sum(S.*axmaskW));
+mascxB(i)=sum(sum(Area_maskB.*phi))./ sum(sum(Area_maskB));
+mascxW(i)=sum(sum(Area_maskW.*phi))./ sum(sum(Area_maskW));
+mascyB(i)=sum(sum(Area_maskB.*theta))./ sum(sum(Area_maskB));
+mascyW(i)=sum(sum(Area_maskW.*theta))./ sum(sum(Area_maskW));
+
+%_________or wertils shoris mandzili_________
+mandzili(i)=sqrt((mascxW(i)-mascxB(i)).^2+(mascyW(i)-mascyB(i)).^2);
+
+[BndrB,~,NboB,~] = bwboundaries(axmaskB,'noholes');
+for k=1:NboB
+    boundary=BndrB{k};
+    xbB=boundary(:,2);
+    ybB=boundary(:,1);
+
+[grB,gnB]=findGrGn(xbB,ybB,CRPIX1,CRPIX2,B0,R);  
+BndHB{k}=[gnB grB];
+cgrB=mean(grB);
+crnB=mean(gnB);
+grBN=grB-cgrB;
+gnBN=gnB-crnB;
+bor =0;
+x1_cB=(R.*cos(gnBN.*pi/180).*sin(grBN.*pi./180));
+y1_cB=(R.*(sin(gnBN.*pi./180).*cos(bor)-...
+    cos(gnBN.*pi./180).*sin(bor).*cos(grBN.*pi./180)));
+end
+[BndrW,~,NboW,~] = bwboundaries(axmaskW,'noholes');
+for k=1:NboW
+    boundaryW=BndrW{k};
+    xbW=boundaryW(:,2);
+    ybW=boundaryW(:,1);
+[grW,gnW]=findGrGn(xbW,ybW,CRPIX1,CRPIX2,B0,R);  
+BndHW{k}=[gnW grW];
+cgrW=mean(grW);
+crnW=mean(gnW);
+grWN=grW-cgrW;
+gnWN=gnW-crnW;
+bor =0;
+x1_cW=(R.*cos(gnWN.*pi/180).*sin(grWN.*pi./180));
+y1_cW=(R.*(sin(gnWN.*pi./180).*cos(bor)-...
+    cos(gnWN.*pi./180).*sin(bor).*cos(grWN.*pi./180)));
+end
+% load('centriscoordinatebi');
+load('centriskoordinatebiradialuristvis');
+fig_B(i)=figure, plot(x1, y1 ),xlabel('Time'), ylabel('Area'),...
+           title('maskedB'), hold on
+plot(x1_cB,y1_cB, '- k')
+title(['figure ' num2str(i)]);
+saveas(fig_B(i),['figure_' num2str(i) '.jpg']);
+close all
+end
+
+%% plot
+
+
+
+
+% t=(1:length(bjami))./5;
+% figure, plot(t,Areajami_maskB),xlabel('Time'), ylabel('Area'), title('maskedB')
+% figure, plot(t,Areajami_maskW),xlabel('Time'), ylabel('Area'), title('maskedW')
+% figure, plot(t,mandzili ),xlabel('Time'), ylabel('Area'), title('mandzilis cvlileba')
+
+ %% 
+% m_S1=S1/max(S1);
+% m_Area_undep=Area_undep/max(Area_undep);
+% figure, plot(t,m_S1, 'b'),xlabel('Time'), ylabel('Area'), title('our method'),hold on
+% plot(t,m_Area_undep, 'g'),xlabel('Time'), ylabel('Area'), title('undep')
+% %plot(t, Area_spoca),xlabel('Time'), ylabel('Area'), title('spoca')
+
+
+
+
+
+
+
